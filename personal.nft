@@ -1,0 +1,7 @@
+# Redirect only the dedicated tunnel account's connections to this loopback target.
+table ip sub2_personal {
+    chain route_tunnels {
+        type nat hook output priority -100; policy accept;
+        meta skuid "__TUNNEL_USER__" ip daddr 127.0.0.1 tcp dport __UPSTREAM_PORT__ counter redirect to :__EDGE_PORT__
+    }
+}

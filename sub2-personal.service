@@ -1,0 +1,38 @@
+# Managed by sub2-personal v1
+[Unit]
+Description=Sub2API personal account gateway
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=sub2-personal
+StateDirectory=sub2-personal
+StateDirectoryMode=0700
+RuntimeDirectory=sub2-personal
+RuntimeDirectoryMode=0755
+WorkingDirectory=/var/lib/sub2-personal
+LoadCredential=admin:__CREDENTIAL__
+ExecStart=/opt/sub2-personal/s2portal -gateway -upstream http://127.0.0.1:__UPSTREAM_PORT__/api/v1 -listen __LISTEN__ -state /var/lib/sub2-personal/members.json -credential ${CREDENTIALS_DIRECTORY}/admin -origins __ORIGINS__
+Restart=on-failure
+RestartSec=2
+UMask=0000
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+LockPersonality=yes
+RestrictSUIDSGID=yes
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

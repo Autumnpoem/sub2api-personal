@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f4f7fa">
+  <title>Sub2API · 个人控制台</title>
+  <link rel="stylesheet" href="/self/portal.css">
+  <script src="/self/portal.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="sprite">
+    <defs>
+      <linearGradient id="ink" x2="1" y2="1">
+        <stop stop-color="#15b8a0"/><stop offset="1" stop-color="#00675f"/>
+      </linearGradient>
+      <symbol id="logo" viewBox="0 0 40 40">
+        <rect width="40" height="40" rx="12" fill="url(#ink)"/>
+        <path d="M9 23V14L20 8l11 6-6 3.3-5-2.8-5 2.8v2.4z" fill="#c6fff2"/>
+        <path d="M31 17v9l-11 6-11-6 6-3.3 5 2.8 5-2.8v-2.4z" fill="#fff"/>
+        <path d="m16 20 4-2.2 4 2.2-4 2.2Z" fill="#fff"/>
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="i-go" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m10-1v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><path d="M13 14a6 6 0 1 0-3-3l-7 7v3h4v-3h3v-1z"/><circle cx="16" cy="8" r="1"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></symbol>
+      <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m0-8h11m-4-4 4 4-4 4"/></symbol>
+      <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Zm-3 9 2 2 4-4"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 6m0-11v5h-5"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18m-12 0V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M9 5q7-2 13 7l-3 4m-3 2q-7 4-14-6l3-4m4 1a4 4 0 0 0 6 6"/></symbol>
+      <symbol id="i-stack" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+    </defs>
+  </svg>
+  <noscript>请启用 JavaScript 后重新加载个人控制台。</noscript>
+  <div id="splash" role="status">正在连接 Sub2API…</div>
+  <main id="session-notice" hidden aria-labelledby="notice-title">
+    <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+    <h1 id="notice-title"></h1>
+    <p id="notice-message" role="alert"></p>
+    <div class="actions">
+      <a href="/" id="home" class="button">前往主站</a>
+      <button id="reconnect" type="button"><svg class="icon"><use href="#i-refresh"/></svg>重新连接</button>
+    </div>
+  </main>
+  <main id="signin" hidden>
+    <section class="welcome">
+      <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Sub2API</div>
+      <h1>个人控制台</h1>
+      <p>接入自己的 OpenAI 账号，管理 API 密钥。</p>
+      <svg viewBox="0 0 420 276" class="art" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="floor" x1="0" y1="0" x2="0.8" y2="1">
+            <stop stop-color="white"/><stop offset="1" stop-color="#c6ede4"/>
+          </linearGradient>
+          <linearGradient id="edge" x2="1" y2="0">
+            <stop stop-color="#bce9e3"/><stop offset=".5" stop-color="#87d7cb"/><stop offset=".51" stop-color="#54b7ae"/><stop offset="1" stop-color="#e6fffb"/>
+          </linearGradient>
+          <linearGradient id="glow" x1=".1" y1=".2" x2=".9" y2=".8">
+            <stop stop-color="#4bd7c3"/><stop offset=".95" stop-color="#00857f"/>
+          </linearGradient>
+          <g id="slab" stroke-linejoin="round" stroke="#55b5aa">
+            <path d="M98 110v12q0 6 7 10l96 53q9 5 18 0l96-53q7-4 7-10v-12Z" fill="url(#edge)"/>
+            <path d="m105 101 96-53q9-5 18 0l96 53q14 8 0 16l-96 53q-9 5-18 0l-96-53q-14-8 0-16Z" fill="url(#floor)"/>
+            <path d="m119 109 91-50 91 50-91 50Z" stroke="#fff" stroke-width="2"/>
+            <path d="m252 159 5-3m4-2 5-3m4-2 5-3" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <g id="pin"><circle r="10" stroke="#6cbfb7" fill="#f9fffe"/><circle r="4.5" fill="#14ad96"/></g>
+        </defs>
+        <path d="M60 141 211 57l149 83-149 84Z" stroke="#92d0c9" stroke-dasharray="3 5"/>
+        <path d="M211 250 34 152V91l61-34m115 193 172-95v-44M61 224l66-37m217 35-58-32M219 57l61-34" stroke="#87c9bf"/>
+        <use href="#pin" x="95" y="57"/><use href="#pin" x="382" y="111"/><use href="#pin" x="61" y="224"/>
+        <use href="#pin" x="344" y="222"/><use href="#pin" x="280" y="23"/>
+        <use href="#slab" y="52"/><use href="#slab" y="15"/><use href="#slab" y="-22"/>
+        <path d="m119 87 91-50 91 50-91 50Z" fill="url(#glow)"/>
+        <g transform="matrix(1 0.55 -1 0.55 210 87)" stroke="#fff" stroke-width="5.5" stroke-linejoin="round">
+          <path d="M-25 7v-18l25-11 25 11L0 0l-14-6M25-7v18L0 22l-25-11L0 0l14 6"/>
+        </g>
+      </svg>
+    </section>
+    <section class="login-card" aria-labelledby="login-title">
+      <form id="login" method="post">
+        <h2 id="login-title">登录控制台</h2>
+        <p class="intro">请使用管理员已授权的 Sub2API 账号。</p>
+        <label for="email">邮箱</label>
+        <input type="email" id="email" autocomplete="username" placeholder="name@example.com" required>
+        <label for="password">密码</label>
+        <div class="secret">
+          <input type="password" id="password" autocomplete="current-password" placeholder="输入账号密码" required>
+          <button id="show-pw" type="button" class="icon-only" aria-label="显示密码"><svg class="icon"><use href="#i-eye"/></svg></button>
+        </div>
+        <button type="submit" class="block primary">登录<svg class="icon"><use href="#i-arrow"/></svg></button>
+        <a href="/" class="main-link">前往 Sub2API 主站登录</a>
+      </form>
+      <form id="totp" method="post" hidden>
+        <h2>两步验证</h2>
+        <p class="intro">请从身份验证器获取一次性验证码。</p>
+        <label for="otp">验证码</label>
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" placeholder="6 位数字" pattern="[0-9]{6}" required>
+        <button type="submit" class="block primary">验证并登录</button>
+        <button type="button" id="back" class="block">返回登录</button>
+      </form>
+      <p class="error" id="auth-error" role="alert" hidden></p>
+    </section>
+  </main>
+  <div id="workspace" hidden>
+    <header>
+      <div class="wrap mast">
+        <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Sub2API<span>个人控制台</span></div>
+        <div class="identity"><span id="identity"></span><a href="/" class="main-link" id="return-home" hidden>返回主站</a><button type="button" id="logout" class="lite" title="退出控制台"><svg class="icon"><use href="#i-exit"/></svg>退出</button></div>
+      </div>
+    </header>
+    <main class="wrap panel">
+      <div class="title-row">
+        <div><h1 id="page-title"></h1><p id="subtitle"></p></div>
+        <button type="button" id="reload" class="small" aria-label="刷新数据"><svg class="icon"><use href="#i-refresh"/></svg>刷新</button>
+      </div>
+      <p id="page-error" class="error" role="alert" hidden></p>
+      <div id="user" hidden>
+        <section class="endpoint">
+          <div><h2>接口地址 <span>Base URL</span></h2><code id="endpoint"></code></div>
+          <button type="button" class="small" id="copy-endpoint"><svg class="icon"><use href="#i-copy"/></svg>复制地址</button>
+        </section>
+        <section class="card">
+          <div class="bar">
+            <h2><svg class="icon"><use href="#i-stack"/></svg>OpenAI 账号<span id="acc-count" class="count"></span></h2>
+            <button type="button" id="open-add" class="primary small"><svg class="icon"><use href="#i-plus"/></svg>添加账号</button>
+          </div>
+          <div id="accounts"></div>
+        </section>
+        <section class="card">
+          <div class="bar">
+            <h2><svg class="icon"><use href="#i-key"/></svg>API 密钥<span id="key-count" class="count"></span></h2>
+            <button type="button" id="open-create" class="small"><svg class="icon"><use href="#i-plus"/></svg>创建密钥</button>
+          </div>
+          <div id="keys"></div>
+        </section>
+      </div>
+      <div id="admin" hidden>
+        <section class="card">
+          <div class="bar">
+            <h2><svg class="icon"><use href="#i-person"/></svg>用户授权<span id="member-count" class="count"></span></h2>
+            <button type="button" id="open-invite" class="primary small"><svg class="icon"><use href="#i-plus"/></svg>授权用户</button>
+          </div>
+          <div id="members"></div>
+        </section>
+      </div>
+      <footer><svg aria-hidden="true" class="icon"><use href="#i-shield"/></svg><span id="footnote"></span></footer>
+    </main>
+  </div>
+  <dialog id="modal" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" class="icon-only" data-close aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <form id="add" method="dialog" hidden>
+      <div class="switch">
+        <button type="button" id="switch-oauth" aria-pressed="true">OpenAI 授权</button>
+        <button type="button" id="switch-json" aria-pressed="false">导入 auth.json</button>
+      </div>
+      <label for="acc-name">账号名称</label>
+      <input id="acc-name" autocomplete="off" placeholder="例如，工作账号" required>
+      <div id="oauth-mode"><p>在 OpenAI 页面登录自己的账号并授权，然后返回这里粘贴浏览器的完整回调地址。</p></div>
+      <div id="file-mode" hidden>
+        <label for="file">选择本机的 Codex 文件</label>
+        <input type="file" accept=".json,application/json" id="file">
+        <label for="content">或粘贴单个账号的 JSON</label>
+        <textarea rows="4" id="content" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴 auth.json 文件内容"></textarea>
+      </div>
+      <p class="note">凭据由这台服务器上的 Sub2API 保存。接入后，Sub2API 会尝试关闭该账号的数据训练选项。</p>
+      <div class="actions"><button type="button" data-close>取消</button><button type="submit" id="add-btn" class="primary">开始授权</button></div>
+    </form>
+    <form id="finish" method="dialog" hidden>
+      <a id="oauth-url" class="button" target="_blank" rel="noopener noreferrer">打开 OpenAI 授权页<svg class="icon"><use href="#i-go"/></svg></a>
+      <p>授权后，在新标签页复制以 <code>http://localhost:1455/auth/callback</code> 开头的完整地址。即使页面提示无法连接，也可以复制地址栏的内容。</p>
+      <label for="callback">回调地址</label>
+      <input id="callback" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://localhost:1455/auth/callback?…" required>
+      <div class="actions"><button type="button" data-close>取消</button><button type="submit" class="primary">完成绑定</button></div>
+    </form>
+    <form id="create" method="dialog" hidden>
+      <label for="key-name">密钥名称</label>
+      <input id="key-name" autocomplete="off" placeholder="例如，笔记本上的 Codex" required>
+      <label for="key-group">调用账号池</label>
+      <select id="key-group" required></select>
+      <p id="key-help"></p>
+      <div class="actions"><button type="button" data-close>取消</button><button type="submit" class="primary">创建密钥</button></div>
+    </form>
+    <section id="created" hidden>
+      <p>完整密钥仅在这里显示一次，关闭前请复制到客户端或密码管理器。</p>
+      <textarea id="new-key" aria-label="新密钥" rows="3" autocomplete="off" spellcheck="false" readonly></textarea>
+      <div class="actions"><button type="button" data-close>关闭</button><button type="button" id="copy-key" class="primary"><svg class="icon"><use href="#i-copy"/></svg>复制密钥</button></div>
+    </section>
+    <form id="invite" method="dialog" hidden>
+      <label for="user-email">现有 Sub2API 用户邮箱</label>
+      <input type="email" id="user-email" autocomplete="off" placeholder="name@example.com" required>
+      <p>输入完整邮箱，先核对用户身份和权限变更。</p>
+      <div class="actions"><button type="button" data-close>取消</button><button type="submit" class="primary">查看授权影响</button></div>
+    </form>
+    <form id="confirm" method="dialog" hidden>
+      <strong id="subject"></strong>
+      <p id="details"></p>
+      <fieldset id="permissions" hidden>
+        <legend>公共池权限</legend>
+        <label class="check"><input type="checkbox" id="public-toggle">允许使用公共池</label>
+        <div id="pool-choices" hidden></div>
+        <p id="scope-help"></p>
+      </fieldset>
+      <p id="warning" class="warning"></p>
+      <div class="actions"><button type="button" data-close>取消</button><button type="submit" id="confirm-btn"></button></div>
+    </form>
+    <p role="alert" id="dialog-error" class="error" hidden></p>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Credentials, systemd configuration, and member state
+.env
+*.env
+.env.*
+*.key
+*.pem
+*.p12
+members.json
+.members-*
+auth.json
+install.conf
+secrets*
+credentials*
+
+# Build and test output
+/.gocache/
+/s2portal
+/sub2self
+/SHA256SUMS
+/SHA256SUMS.txt
+/*.exe
+/*.tar*
+/*.png
+/*.log
+/tmp*
+/*.bundle
+/__pycache__/
+/testdata-local*
+/node_modules/

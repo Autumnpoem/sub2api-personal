@@ -1,0 +1,26 @@
+# Managed by sub2-personal v1
+[Unit]
+Description=Sub2API personal account tunnel router
+After=network.target sub2-personal.service nftables.service
+Wants=sub2-personal.service
+
+[Service]
+Type=notify
+User=sub2-portal-edge
+DynamicUser=yes
+Environment=HOME=/run/sub2-portal-edge
+RuntimeDirectory=sub2-portal-edge
+RuntimeDirectoryMode=0700
+ExecStart=__CADDY__ run --config /opt/sub2-personal/Caddyfile --adapter caddyfile
+ExecStartPost=+/usr/sbin/nft -f /opt/sub2-personal/personal.nft
+ExecStopPost=-+/usr/sbin/nft delete table ip sub2_personal
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
