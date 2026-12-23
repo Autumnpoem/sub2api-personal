@@ -1,5 +1,10 @@
 # Redirect only the dedicated tunnel account's connections to this loopback target.
 table ip sub2_personal {
+    # If trusting XFF, allow only the tunnel UID to reach the local edge.
+    #xff# chain guard_edge {
+    #xff#     type filter hook output priority 0; policy accept;
+    #xff#     ip daddr 127.0.0.1 tcp dport __EDGE_PORT__ meta skuid != "__TUNNEL_USER__" reject with tcp reset
+    #xff# }
     chain route_tunnels {
         type nat hook output priority -100; policy accept;
         meta skuid "__TUNNEL_USER__" ip daddr 127.0.0.1 tcp dport __UPSTREAM_PORT__ counter redirect to :__EDGE_PORT__

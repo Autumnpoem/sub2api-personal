@@ -47,7 +47,7 @@ sudo chmod 0600 /etc/sub2-personal/admin.env
 
 ```bash
 set -e
-version=1.0.1
+version=1.0.2
 arch=amd64
 base="https://github.com/Autumnpoem/sub2api-personal/releases/download/v${version}"
 pkg="sub2-personal-${version}-linux-${arch}"
@@ -96,11 +96,24 @@ sudo ./install.sh \
 
 </details>
 
-> **客户端 IP 和访问控制**
->
-> 使用穿透模式时，模型请求仍经过入口 Caddy。[Caddy 默认忽略传入的转发头](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults)，日志可能显示回环或中间代理的内网 IP。普通反代模式也依赖外层代理正确处理这些头。
->
-> 如果依靠来源 IP 限制 Key，请优先沿用已验证的模型入口。只信任可核实的代理地址，在最外层清理用户自带的 IP 头并写入已核验的客户端地址。不要直接信任任意来源的 `X-Forwarded-For`、`X-Real-IP` 或 `CF-Connecting-IP`。上线前对照 [Sub2API 客户端 IP 说明](https://github.com/Wei-Shaw/sub2api/blob/v0.2.32/deploy/EDGE_SECURITY.md#trusted-client-ips) 验证日志和 Key 的 IP 限制。
+### 可选配置 · 穿透入口记录真实公网 IP
+
+当日志出现 `10.x.x.x` 或 `127.0.0.1` 时，先确认穿透节点传给本机的 `X-Forwarded-For`（XFF）里有没有客户端公网地址。[Caddy 默认忽略上游发来的 XFF](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults)。从 v1.0.2 起，可以在专用穿透模式中按需启用 `--tunnel-xff`。
+
+**启用条件**：同一入口下的每条隧道都要用已核实的连接来源覆盖 XFF，或将它追加在完整请求头列表最右端。公网域名使用 HTTPS 不能证明本地隧道满足这个条件。请先核对[穿透服务的真实 IP 传递方式](https://doc.natfrp.com/bestpractice/realip.html)。如果节点只透传用户提交的头，或没有提供可信的来源地址，请保持默认关闭。
+
+首次安装时，在穿透安装命令末尾追加 `--tunnel-xff`。已安装穿透模式的用户可进入新发行包目录运行以下命令。
+
+```bash
+sudo ./install.sh --tunnel-xff
+curl -fsS -D - -o /dev/null https://sub2.example.org/self/healthz
+```
+
+返回头 `X-Sub2-Personal-IP-Mode: strict-xff` 表示配置已加载。请分别从每个域名请求一次 `/v1/models`，将主站日志的 `client_ip` 与访问该节点时的真实出口比对。未带 Key 的请求应继续返回 401。公司网络或 VPN 下记录的是穿透节点看到的公网出口，多名用户可能共用同一个地址。
+
+- 启用后，nftables 将本地入口端口限制给指定穿透用户。直接从其他本机进程访问这个端口会被拒绝。Caddy 仅对本机穿透链路使用[从右向左的解析规则](https://caddyserver.com/docs/caddyfile/options#trusted-proxies-strict)，向主站传递单一来源地址，覆盖或清除冲突的 IP 头。
+- 该变化可能影响 Key 的 IP 白名单或黑名单。请按 [Sub2API 客户端 IP 说明](https://github.com/Wei-Shaw/sub2api/blob/v0.2.32/deploy/EDGE_SECURITY.md#trusted-client-ips) 检查主站的信任设置和自定义 IP 头。自定义头可能优先于内置头，须在可信入口单独清理。历史用量记录不会重写。
+- 普通反代模式由已有网关核验客户端地址，建议保持模型接口的原有上游。此开关仅适用于托管穿透模式。后续升级会保留选项，运行 `sudo ./install.sh --no-tunnel-xff` 可恢复默认行为。
 
 ### 4. 检查入口
 
@@ -163,6 +176,8 @@ python3 release.py --arch arm64
 ```bash
 python3 check_portal.py ./s2portal --ui
 ```
+
+在 Linux 上可用 `python3 test_tunnel.py --caddy /usr/bin/caddy` 运行本地回环测试。测试使用虚构地址，覆盖默认模式、IPv4、IPv6、重复请求头、缺失请求头及非受信来源，无需管理员权限或真实穿透节点。
 
 也可在发行包目录内通过用户级 systemd 验证本机回环入口。用户级服务的授权文件默认在 `~/.local/state/sub2-personal/members.json`。
 

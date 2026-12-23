@@ -7,10 +7,12 @@ usage() {
   cat <<'HELP'
 First installation
   sudo ./install.sh --origins https://example.org --credential /absolute/path \
-    [--upstream-port 8080] [--port 15937] [--tunnel-user USER --caddy /absolute/path]
+    [--upstream-port 8080] [--port 15937] [--tunnel-user USER --caddy /absolute/path [--tunnel-xff]]
   ./install.sh --user --origins http://127.0.0.1:15937 --credential /absolute/path
 Upgrade from a new release with ./install.sh or remove with ./uninstall.sh.
 Use the same scope (sudo or --user) each time. State is retained.
+Only use --tunnel-xff if every tunnel overwrites X-Forwarded-For or appends the
+verified peer at the right end. Use --no-tunnel-xff to disable it.
 HELP
 }
 cd -- "$(dirname -- "$0")"
@@ -18,10 +20,13 @@ app=sub2-personal.service
 edge=sub2-personal-edge.service
 marker='# Managed by sub2-personal v1'
 user=0 remove=0
+xff= prior_xff=0
 while (($#)); do
   case $1 in
     --help|-h) usage; exit 0 ;;
     --user) user=1 ;;
+    --tunnel-xff) xff=1 ;;
+    --no-tunnel-xff) xff=0 ;;
     --uninstall) remove=1 ;;
     --origins|--credential|--upstream-port|--port|--tunnel-user|--caddy)
       [[ $# -ge 2 && -n $2 ]] || die "Missing value for $1"
@@ -60,7 +65,9 @@ flock -n 9 || die 'Another install or uninstall is running.'
 managed=0
 if [[ -f $dst/install.conf ]]; then
   mapfile -t cfg < "$dst/install.conf"
-  [[ ${#cfg[@]} == 7 && ${cfg[0]} == "$marker" ]] || die 'Unknown configuration format.'
+  [[ ( ${#cfg[@]} == 7 || ${#cfg[@]} == 8 ) && ${cfg[0]} == "$marker" ]] || die 'Unknown configuration format.'
+  prior_xff=${cfg[7]:-0}
+  [[ $prior_xff == 0 || $prior_xff == 1 ]] || die 'Unknown client IP mode.'
   grep -Fxq "$marker" "$units/$app" || die 'Unrecognized service.'
   if [[ -n ${cfg[5]} ]]; then
     grep -Fxq "$marker" "$units/$edge" || die 'Unrecognized tunnel service.'
@@ -93,6 +100,8 @@ if ((managed)); then
 else
   : "${upstream:=8080}" "${port:=15937}" "${tunnel:=}" "${caddy:=}"
 fi
+xff=${xff:-$prior_xff}
+if ((xff)) && [[ -z $tunnel ]]; then die '--tunnel-xff requires a dedicated tunnel user and Caddy.'; fi
 [[ -n ${origins:-} && -n ${credential:-} ]] || { usage; exit 2; }
 [[ $credential =~ ^/[a-zA-Z0-9_./@+-]+$ && -f $credential && -r $credential ]] || die 'Invalid credential file path.'
 grep -Eq '^ADMIN_API_KEY=[^[:space:]]+' "$credential" || die 'Expected ADMIN_API_KEY=... in credential file.'
@@ -142,6 +151,7 @@ tmp=$(mktemp -d "$(dirname "$dst")/.sub2-personal.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 cp s2portal install.sh uninstall.sh "$tmp/"
 printf '%s\n' "$marker" "$origins" "$credential" "$upstream" "$port" "$tunnel" "$caddy" > "$tmp/install.conf"
+if ((xff)); then printf '1\n' >> "$tmp/install.conf"; fi
 if ((user)); then
   mkdir -p -m 0700 "$state"
   cat > "$tmp/$app" <<EOF
@@ -166,8 +176,10 @@ else
 fi
 if [[ -n $tunnel ]]; then
   sed "s|__CADDY__|$caddy|g" "$edge" > "$tmp/$edge"
+  ip_mode='/#xff# /d'
+  if ((xff)); then ip_mode='s/#xff# //'; fi
   for f in Caddyfile personal.nft; do
-    sed -e "s|__EDGE_PORT__|$port|g;s|__UPSTREAM_PORT__|$upstream|g;s|__TUNNEL_USER__|$tunnel|g" "$f" > "$tmp/$f"
+    sed -e "$ip_mode" -e "s|__EDGE_PORT__|$port|g;s|__UPSTREAM_PORT__|$upstream|g;s|__TUNNEL_USER__|$tunnel|g" "$f" > "$tmp/$f"
   done
   "$caddy" validate --config "$tmp/Caddyfile" --adapter caddyfile
   nft -c -f "$tmp/personal.nft"
@@ -182,6 +194,10 @@ atomic_copy() {
 reload_edge() {
   "${ctl[@]}" kill --kill-who=main --signal=USR1 "$edge"
 }
+replace_table() {
+  # Replace only our own table in a single transaction, preserving connection tracking.
+  { echo 'delete table ip sub2_personal'; cat "$1"; } | nft -f -
+}
 declare -A running enabled
 for unit in "${services[@]}"; do
   running[$unit]=0 enabled[$unit]=0
@@ -195,7 +211,7 @@ for unit in "${services[@]}"; do paths+=("$units/$unit"); done
 for p in "${paths[@]}"; do
   if [[ -f $p ]]; then cp -pL -- "$p" "$tmp/old/"; fi
 done
-reload=0
+reload=0 rules_changed=0
 rollback() {
   trap - EXIT INT TERM
   set +e
@@ -216,6 +232,7 @@ rollback() {
   "${ctl[@]}" daemon-reload || err=1
   if ((running[$app])); then "${ctl[@]}" restart "$app" || err=1; fi
   if ((reload)); then reload_edge || err=1; fi
+  if ((rules_changed)); then replace_table "$tmp/old/personal.nft" || err=1; fi
   if ((!managed)); then rmdir --ignore-fail-on-non-empty -- "$dst"; fi
   if ((err)); then echo "Check the services. Backup retained in $tmp/old." >&2
   else rm -rf -- "$tmp"; fi
@@ -249,6 +266,10 @@ ready
 if [[ -n $tunnel ]]; then
   "${ctl[@]}" enable "$edge"
   if ((running[$edge])); then
+    if ((xff)); then
+      replace_table "$dst/personal.nft"
+      rules_changed=1
+    fi
     reload=1
     reload_edge
   else
@@ -256,6 +277,25 @@ if [[ -n $tunnel ]]; then
   fi
   http=(runuser -u "$tunnel" -- "${http[@]}")
   gateway=$up
+  ip_mode_ready() {
+    local headers
+    headers=$("${http[@]}" -f -H "Host: $h" -D - -o /dev/null "$gateway/self/healthz") || return 1
+    if grep -qi '^X-Sub2-Personal-IP-Mode: strict-xff' <<< "$headers"; then
+      ((xff == 1))
+    else
+      ((xff == 0))
+    fi
+  }
+  for i in {1..40}; do
+    if ip_mode_ready 2>/dev/null; then break; fi
+    sleep .15
+  done
+  ip_mode_ready || die 'Caddy did not load the requested client IP mode.'
+  if ((reload && prior_xff && !xff)); then
+    replace_table "$dst/personal.nft"
+    rules_changed=1
+  fi
+  echo "Verified tunnel XFF mode = $xff"
 fi
 has_sidebar() {
   "${http[@]}" -f -H "Host: $h" -H 'Accept: text/html' "$gateway/" | grep -F '/self/sidebar.js' >/dev/null

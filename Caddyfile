@@ -4,15 +4,32 @@
 	persist_config off
 	servers {
 		protocols h1 h2c
+		#xff# trusted_proxies static 127.0.0.1/32
+		#xff# trusted_proxies_strict
+		#xff# client_ip_headers X-Forwarded-For
 	}
+}
+
+# install.sh enables the marked lines only with the dedicated nft guard.
+(tunnel_headers) {
+	header_up Host {http.request.hostport}
+	#xff# header_up X-Forwarded-For {client_ip}
+	#xff# header_up X-Real-IP {client_ip}
+	#xff# header_up -CF-Connecting-IP
+	#xff# header_up -True-Client-IP
+	#xff# header_up -X-Client-IP
+	#xff# header_up -Forwarded
+	#xff# header_up X-Forwarded-Host {http.request.hostport}
+	#xff# header_up X-Forwarded-Proto https
 }
 
 :__EDGE_PORT__ {
 	bind 127.0.0.1
+	#xff# header /self/healthz X-Sub2-Personal-IP-Mode strict-xff
 	@personal path /self /self/* /api/v1/pages/sub2-personal
 	handle @personal {
 		reverse_proxy unix//run/sub2-personal/portal.sock {
-			header_up Host {http.request.hostport}
+			import tunnel_headers
 		}
 	}
 	@ui {
@@ -21,7 +38,7 @@
 	}
 	handle @ui {
 		reverse_proxy unix//run/sub2-personal/portal.sock 127.0.0.1:__UPSTREAM_PORT__ {
-			header_up Host {http.request.hostport}
+			import tunnel_headers
 			lb_policy first
 			lb_retries 1
 			fail_duration 1s
@@ -32,6 +49,7 @@
 	}
 	handle {
 		reverse_proxy 127.0.0.1:__UPSTREAM_PORT__ {
+			import tunnel_headers
 			transport http {
 				compression off
 			}

@@ -9,12 +9,12 @@ import subprocess
 import tarfile
 import tempfile
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 RUNTIME = "s2portal install.sh uninstall.sh sub2-personal.service sub2-personal-edge.service personal.nft Caddyfile".split()
 SOURCES = ("README.md LICENSE LICENSE-Go docs/user.png docs/admin.png docs/grant.png "
            "main.go subapi.go accounts.go members.go gateway.go gateway_test.go go.mod "
            "sidebar.css sidebar.js index.html portal.css portal.js verify.py check_portal.py "
-           "browser.cjs mock_sub.py release.py").split()
+           "browser.cjs mock_sub.py test_tunnel.py release.py").split()
 
 
 def release(arch, output):
